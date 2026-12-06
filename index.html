@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0c0e18">
+<title>Tetris</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade pulito, essenziale
+   IDEA: un cabinato/console portatile anni '80-'90
+   PICTURE: il pozzo con blocchi a rilievo occupa lo schermo
+   COLOUR and TYPE: notte #0c0e18, pannello #161a2c, 7 colori dei pezzi; Press Start 2P + VT323
+   LAYOUT: pannello info + pozzo + tastiera touch, tutto in un solo schermo */
+:root{color-scheme:dark;--bg:#0c0e18;--panel:#161a2c;--line:#2b3150;--ink:#e9ecf8;--dim:#8a91b4;--acc:#f5d33b}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0,#1a1f38 0,var(--bg) 60%) fixed;color:var(--ink);font:20px/1.2 'VT323',ui-monospace,Menlo,monospace;overflow-x:clip;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<main class="app">
+<style>
+.app{min-height:100dvh;display:flex;flex-direction:column;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.top{width:100%;max-width:560px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{margin:0;font:400 22px/1 'Press Start 2P',monospace;color:var(--acc);text-shadow:3px 3px 0 #b4421f}
+.tag{color:var(--dim);font-size:17px;flex:1}
+.tb{display:flex;gap:8px}
+.tb button{min-height:44px;padding:4px 14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font:400 11px/1 'Press Start 2P',monospace}
+.tb button:active{background:#232945}
+</style>
+<header class="top">
+  <h1>TETRIS</h1><span class="tag">9 livelli · 10.000 punti ciascuno</span>
+  <div class="tb"><button id="bStart">START</button><button id="bPause">PAUSA</button></div>
+</header>
+
+<style>
+.play{display:flex;gap:16px;align-items:flex-start;justify-content:center;width:100%;max-width:560px}
+.info{display:flex;flex-direction:column;gap:8px;min-width:118px}
+.info>div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.info span{display:block;color:var(--dim);font-size:16px;line-height:1}
+.info b{display:block;font:400 13px/1.5 'Press Start 2P',monospace;white-space:nowrap}
+#nx{display:block;margin-top:4px}
+.well{position:relative;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 0 0 2px #0a0c16}
+#pit{display:block;border-radius:4px}
+.msg{position:absolute;left:0;right:0;top:20%;text-align:center;font:400 16px/1.4 'Press Start 2P',monospace;color:var(--acc);text-shadow:2px 2px 0 #000;pointer-events:none}
+.ov{position:absolute;inset:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:rgba(10,12,22,.84);border-radius:4px;font:400 16px/1.5 'Press Start 2P',monospace;cursor:pointer;padding:10px}
+.ov .big{font-size:22px;color:var(--acc);text-shadow:3px 3px 0 #b4421f}
+.ov small{font:20px/1.1 'VT323',monospace;color:var(--dim)}
+.ov[hidden]{display:none}
+@media(max-width:600px){
+ .play{flex-direction:column;align-items:center;gap:8px}
+ .info{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}
+ .info>div{padding:4px 8px}
+ .info span{font-size:14px}.info b{font-size:10px}
+ .nxw{display:flex;align-items:center;gap:6px}.nxw span{display:inline}
+}
+</style>
+<section class="play">
+  <div class="info">
+    <div><span>PUNTI</span><b id="sc">0</b></div>
+    <div><span>LIVELLO</span><b id="lv">1/9</b></div>
+    <div><span>AL PROSSIMO</span><b id="to">10000</b></div>
+    <div><span>RIGHE</span><b id="ln">0</b></div>
+    <div><span>RECORD</span><b id="hi">0</b></div>
+    <div class="nxw"><span>PROSSIMO</span><canvas id="nx"></canvas></div>
+  </div>
+  <div class="well">
+    <canvas id="pit" aria-label="Pozzo di gioco"></canvas>
+    <div id="msg" class="msg"></div>
+    <div id="ov" class="ov"></div>
+  </div>
+</section>
+
+<style>
+.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%;max-width:420px}
+.pad button{min-height:58px;background:linear-gradient(#20263f,#161a2c);border:1px solid var(--line);border-bottom-width:4px;border-radius:12px;font-size:26px;touch-action:none}
+.pad button.on{transform:translateY(2px);border-bottom-width:2px;background:#2a3152}
+.keys{color:var(--dim);font-size:17px;text-align:center;display:none;margin:0}
+@media(hover:hover) and (pointer:fine){.keys{display:block}}
+</style>
+<nav class="pad" aria-label="Comandi">
+  <button data-a="L" data-r="1" aria-label="Sinistra">◄</button>
+  <button data-a="U" aria-label="Ruota">↻</button>
+  <button data-a="D" data-r="1" aria-label="Scendi">▼</button>
+  <button data-a="X" aria-label="Lascia cadere">⤓</button>
+  <button data-a="R" data-r="1" aria-label="Destra">►</button>
+</nav>
+<p class="keys">Tastiera: ← → muovi · ↑ ruota · ↓ scendi · spazio lascia cadere · P pausa · Invio start</p>
+</main>
+
+<script>
+{
+const W=10,H=20,GOAL=10000,MAXL=9;
+const SH=[
+ [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+ [[1,1],[1,1]],
+ [[0,1,0],[1,1,1],[0,0,0]],
+ [[0,1,1],[1,1,0],[0,0,0]],
+ [[1,1,0],[0,1,1],[0,0,0]],
+ [[1,0,0],[1,1,1],[0,0,0]],
+ [[0,0,1],[1,1,1],[0,0,0]]];
+const COL=[null,'#3ad6e8','#f5d33b','#b45bf0','#4fd65a','#ef4a4a','#3f6ff0','#f59a2e'];
+const SPEED=[800,700,600,500,400,310,230,160,110];
+const LINE=[0,40,100,300,1200];
+const $=id=>document.getElementById(id);
+const pit=$('pit'),nxc=$('nx'),ov=$('ov'),msg=$('msg');
+const ctx=pit.getContext('2d'),nctx=nxc.getContext('2d');
+let board=Array.from({length:H},()=>Array(W).fill(0)),cur=null,next=null,cell=28,ncell=14;
+let score=0,level=1,lvPts=0,lines=0,state='idle',acc=0,last=0,hi=0,msgT=0,clr=[],clrT=0;
+try{hi=+localStorage.getItem('tetris-hi')||0}catch(e){}
+
+const rot=m=>m[0].map((_,i)=>m.map(r=>r[i]).reverse());
+const rnd=()=>{const k=Math.random()*7|0;return SH[k].map(r=>r.map(v=>v?k+1:0))};
+const hit=(m,x,y)=>m.some((r,j)=>r.some((v,i)=>v&&(x+i<0||x+i>=W||y+j>=H||(y+j>=0&&board[y+j][x+i]))));
+
+function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;
+  const t=f<0?0:255,p=Math.abs(f);r=Math.round((t-r)*p+r);g=Math.round((t-g)*p+g);b=Math.round((t-b)*p+b);return`rgb(${r},${g},${b})`}
+function block(c,x,y,s,k){
+  const col=COL[k],e=Math.max(2,Math.round(s*.14));
+  c.fillStyle=col;c.fillRect(x,y,s,s);
+  c.fillStyle=shade(col,.45);c.fillRect(x,y,s,e);c.fillRect(x,y,e,s);
+  c.fillStyle=shade(col,-.4);c.fillRect(x,y+s-e,s,e);c.fillRect(x+s-e,y,e,s);
+  c.fillStyle=shade(col,.7);c.fillRect(x+e,y+e,Math.max(2,e*.8),Math.max(2,e*.8));
+  c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=1;c.strokeRect(x+.5,y+.5,s-1,s-1);
+}
+function size(){
+  const narrow=innerWidth<=600;
+  const byW=narrow?(innerWidth-40)/W:(Math.min(innerWidth,560)-40-134)/W;
+  const byH=(innerHeight-(narrow?250:170))/H;
+  cell=Math.max(14,Math.floor(Math.min(byW,byH,34)));
+  ncell=narrow?10:Math.min(18,Math.floor(cell*.6));
+  const d=devicePixelRatio||1;
+  pit.style.width=cell*W+'px';pit.style.height=cell*H+'px';
+  pit.width=cell*W*d;pit.height=cell*H*d;ctx.setTransform(d,0,0,d,0,0);
+  nxc.style.width=ncell*4+'px';nxc.style.height=ncell*2+'px';
+  nxc.width=ncell*4*d;nxc.height=ncell*2*d;nctx.setTransform(d,0,0,d,0,0);
+  draw();ui();
+}
+
+function spawn(){
+  const m=next||rnd();next=rnd();
+  const top=m.findIndex(r=>r.some(v=>v));
+  cur={m,x:(W-m[0].length)>>1,y:-top};
+  if(hit(cur.m,cur.x,cur.y))end('over');
+}
+function reset(){
+  board=Array.from({length:H},()=>Array(W).fill(0));
+  score=0;level=1;lvPts=0;lines=0;next=null;acc=0;state='play';
+  show('');spawn();ui();draw();
+}
+function move(dx,dy){
+  if(state!=='play')return false;
+  if(!hit(cur.m,cur.x+dx,cur.y+dy)){cur.x+=dx;cur.y+=dy;draw();return true}
+  return false;
+}
+function turn(){
+  if(state!=='play')return;
+  const m=rot(cur.m);
+  if(!hit(m,cur.x,cur.y)){cur.m=m;draw()}
+}
+function soft(){
+  if(state!=='play')return;
+  if(move(0,1))add(1);else lock();
+  acc=0;ui();
+}
+function drop(){
+  if(state!=='play')return;
+  let n=0;while(!hit(cur.m,cur.x,cur.y+1)){cur.y++;n++}
+  add(n);if(state==='play')lock();
+}
+function add(p){score+=p;lvPts+=p;check()}
+function check(){
+  if(lvPts<GOAL)return;
+  if(level>=MAXL){lvPts=GOAL;end('win');return}
+  level++;lvPts-=GOAL;flash('LIVELLO '+level);
+}
+function lock(){
+  let out=false;
+  cur.m.forEach((r,j)=>r.forEach((v,i)=>{if(!v)return;if(cur.y+j<0)out=true;else board[cur.y+j][cur.x+i]=v}));
+  if(out){end('over');return}
+  cur=null;
+  clr=board.map((r,y)=>r.every(v=>v)?y:-1).filter(y=>y>=0);
+  if(clr.length){state='clear';clrT=performance.now()+200;draw();return}
+  finish();
+}
+function finish(){
+  const n=clr.length;
+  clr.forEach(y=>{board.splice(y,1);board.unshift(Array(W).fill(0))});
+  clr=[];
+  if(state==='clear')state='play';
+  if(n){lines+=n;add(LINE[n]*level)}
+  if(state==='play')spawn();
+  ui();draw();
+}
+function end(kind){
+  state=kind;
+  if(score>hi){hi=score;try{localStorage.setItem('tetris-hi',hi)}catch(e){}}
+  ui();draw();
+  show(kind==='win'
+    ?'<span class="big">VITTORIA</span>9 LIVELLI<br>COMPLETATI<small>punti '+score+'</small><small>tocca per ricominciare</small>'
+    :'<span class="big">GAME OVER</span><small>punti '+score+' · livello '+level+'</small><small>tocca per ricominciare</small>');
+}
+function pause(){
+  if(state==='play'){state='paused';show('<span class="big">PAUSA</span><small>tocca per riprendere</small>')}
+  else if(state==='paused'){state='play';show('');last=performance.now();acc=0}
+}
+function show(h){ov.innerHTML=h;ov.hidden=!h}
+function flash(t){msg.textContent=t;msgT=performance.now()+1500}
+
+function draw(){
+  const s=cell;
+  ctx.fillStyle='#090b14';ctx.fillRect(0,0,W*s,H*s);
+  ctx.strokeStyle='rgba(120,135,200,.09)';ctx.lineWidth=1;ctx.beginPath();
+  for(let i=1;i<W;i++){ctx.moveTo(i*s+.5,0);ctx.lineTo(i*s+.5,H*s)}
+  for(let j=1;j<H;j++){ctx.moveTo(0,j*s+.5);ctx.lineTo(W*s,j*s+.5)}
+  ctx.stroke();
+  board.forEach((r,y)=>r.forEach((v,x)=>{if(v)block(ctx,x*s,y*s,s,v)}));
+  clr.forEach(y=>{ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(0,y*s,W*s,s)});
+  if(cur&&state!=='idle')cur.m.forEach((r,j)=>r.forEach((v,i)=>{if(v&&cur.y+j>=0)block(ctx,(cur.x+i)*s,(cur.y+j)*s,s,v)}));
+}
+function ui(){
+  $('sc').textContent=score;
+  $('lv').textContent=level+'/'+MAXL;
+  $('to').textContent=Math.max(0,GOAL-lvPts);
+  $('ln').textContent=lines;
+  $('hi').textContent=Math.max(hi,score);
+  nctx.clearRect(0,0,ncell*4,ncell*2);
+  if(!next)return;
+  const rows=next.filter(r=>r.some(v=>v)),w=rows[0].length;
+  const cols=[...Array(w).keys()].filter(i=>rows.some(r=>r[i]));
+  const ox=(4-cols.length)*ncell/2,oy=(2-rows.length)*ncell/2;
+  rows.forEach((r,j)=>cols.forEach((i,ci)=>{if(r[i])block(nctx,ox+ci*ncell,oy+j*ncell,ncell,r[i])}));
+}
+function loop(t){
+  if(state==='play'){
+    acc=Math.min(acc+(t-last),1000);
+    const g=SPEED[level-1];
+    while(acc>=g&&state==='play'){acc-=g;if(!move(0,1))lock()}
+  }
+  if(state==='clear'&&t>=clrT)finish();
+  last=t;
+  if(msgT&&t>msgT){msg.textContent='';msgT=0}
+  requestAnimationFrame(loop);
+}
+
+const act={L:()=>move(-1,0),R:()=>move(1,0),U:turn,D:soft,X:drop};
+document.querySelectorAll('.pad button').forEach(b=>{
+  const f=act[b.dataset.a],rep=b.dataset.r;let t1,t2;
+  const stop=()=>{clearTimeout(t1);clearInterval(t2);b.classList.remove('on')};
+  b.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    try{b.setPointerCapture(e.pointerId)}catch(_){}
+    stop();f();b.classList.add('on');
+    if(rep)t1=setTimeout(()=>{t2=setInterval(f,55)},170);
+  });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,stop));
+});
+addEventListener('keydown',e=>{
+  const k=e.key;
+  if(k==='p'||k==='P'){pause();return}
+  if(k==='Enter'&&state!=='play'){if(state==='paused')pause();else reset();return}
+  const f={ArrowLeft:act.L,ArrowRight:act.R,ArrowUp:act.U,ArrowDown:act.D,' ':act.X}[k];
+  if(f){e.preventDefault();if((k===' '||k==='ArrowUp')&&e.repeat)return;f()}
+});
+$('bStart').addEventListener('click',reset);
+$('bPause').addEventListener('click',pause);
+ov.addEventListener('click',()=>{if(state==='paused')pause();else if(state!=='play')reset()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')pause()});
+addEventListener('resize',size);
+
+size();
+show('<span class="big">TETRIS</span><small>9 livelli · 10.000 punti per livello</small><small>tocca o premi START</small>');
+requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop)});
+try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body></html>
