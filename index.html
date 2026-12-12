@@ -79,18 +79,23 @@ h1{margin:0;font:400 22px/1 'Press Start 2P',monospace;color:var(--acc);text-sha
 </section>
 
 <style>
-.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%;max-width:420px}
-.pad button{min-height:58px;background:linear-gradient(#20263f,#161a2c);border:1px solid var(--line);border-bottom-width:4px;border-radius:12px;font-size:26px;touch-action:none}
+.pad{display:flex;justify-content:space-between;gap:12px;width:100%;max-width:560px}
+.grp{display:flex;gap:8px}
+.pad button{width:clamp(56px,17vw,80px);min-height:58px;background:linear-gradient(#20263f,#161a2c);border:1px solid var(--line);border-bottom-width:4px;border-radius:12px;font-size:26px;touch-action:none}
 .pad button.on{transform:translateY(2px);border-bottom-width:2px;background:#2a3152}
 .keys{color:var(--dim);font-size:17px;text-align:center;display:none;margin:0}
 @media(hover:hover) and (pointer:fine){.keys{display:block}}
 </style>
 <nav class="pad" aria-label="Comandi">
-  <button data-a="L" data-r="1" aria-label="Sinistra">◄</button>
-  <button data-a="U" aria-label="Ruota">↻</button>
-  <button data-a="D" data-r="1" aria-label="Scendi">▼</button>
-  <button data-a="X" aria-label="Lascia cadere">⤓</button>
-  <button data-a="R" data-r="1" aria-label="Destra">►</button>
+  <div class="grp">
+    <button data-a="L" data-r="1" aria-label="Sinistra">◄</button>
+    <button data-a="R" data-r="1" aria-label="Destra">►</button>
+  </div>
+  <div class="grp">
+    <button data-a="D" data-r="1" aria-label="Scendi">▼</button>
+    <button data-a="X" aria-label="Lascia cadere">⤓</button>
+    <button data-a="U" aria-label="Ruota">↻</button>
+  </div>
 </nav>
 <p class="keys">Tastiera: ← → muovi · ↑ ruota · ↓ scendi · spazio lascia cadere · P pausa · Invio start</p>
 </main>
